@@ -1,0 +1,194 @@
+local player = game.Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local humanoid = char:WaitForChild("Humanoid")
+local rootPart = char:WaitForChild("HumanoidRootPart")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local savedPos = nil
+local multiJumpEnabled = false
+local jumps = 0
+local maxJumps = 3
+local speedBoostEnabled = false
+local noclipEnabled = false
+
+-- Pantalla
+local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
+local Frame = Instance.new("Frame", ScreenGui)
+local UICorner = Instance.new("UICorner", Frame)
+
+-- Panel más compacto y blanco
+Frame.Size = UDim2.new(0, 260, 0, 230)
+Frame.Position = UDim2.new(0.35, 0, 0.3, 0)
+Frame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+UICorner.CornerRadius = UDim.new(0, 10)
+
+-- Título
+local Title = Instance.new("TextButton", Frame)
+Title.Size = UDim2.new(1, 0, 0, 35)
+Title.Text = "⚙️ Emerson Hub — v1.2"
+Title.TextColor3 = Color3.fromRGB(0, 0, 0)
+Title.TextScaled = true
+Title.BackgroundTransparency = 1
+Title.Font = Enum.Font.GothamBold
+
+-- Minimizar
+local minimized = false
+Title.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    if minimized then
+        Frame:TweenSize(UDim2.new(0, 60, 0, 35), "Out", "Quad", 0.3, true)
+        for _, child in pairs(Frame:GetChildren()) do
+            if child:IsA("TextButton") and child ~= Title then
+                child.Visible = false
+            end
+        end
+    else
+        Frame:TweenSize(UDim2.new(0, 260, 0, 230), "Out", "Quad", 0.3, true)
+        for _, child in pairs(Frame:GetChildren()) do
+            if child:IsA("TextButton") and child ~= Title then
+                child.Visible = true
+            end
+        end
+    end
+end)
+
+-- Drag system
+local dragging, dragStart, startPos
+local function update(input)
+    local delta = input.Position - dragStart
+    Frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X,
+                               startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+end
+
+Title.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = Frame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+        update(input)
+    end
+end)
+
+-- Mensajes optimizados
+local function ShowMessage(text)
+    local msg = Instance.new("TextLabel", ScreenGui)
+    msg.Size = UDim2.new(0, 200, 0, 40)
+    msg.Position = UDim2.new(0.5, -100, 0.8, 0)
+    msg.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    msg.TextColor3 = Color3.fromRGB(255, 255, 255)
+    msg.TextScaled = true
+    msg.Font = Enum.Font.GothamBold
+    msg.Text = text
+    msg.BackgroundTransparency = 0.3
+    local corner = Instance.new("UICorner", msg)
+    corner.CornerRadius = UDim.new(0, 10)
+
+    TweenService:Create(msg, TweenInfo.new(0.5), {BackgroundTransparency = 0.5, TextTransparency = 0.3}):Play()
+    task.delay(2, function()
+        if msg then msg:Destroy() end
+    end)
+end
+
+-- Rainbow efecto
+local function RainbowEffect(obj)
+    task.spawn(function()
+        local hue = 0
+        while obj.Parent do
+            hue = (hue + 1) % 360
+            obj.UIStroke.Color = Color3.fromHSV(hue/360, 1, 1)
+            task.wait(0.03)
+        end
+    end)
+end
+
+local function CreateButton(text, posY, callback)
+    local Btn = Instance.new("TextButton", Frame)
+    Btn.Size = UDim2.new(1, -20, 0, 35)
+    Btn.Position = UDim2.new(0, 10, 0, posY)
+    Btn.Text = text
+    Btn.TextColor3 = Color3.fromRGB(0, 0, 0)
+    Btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Font = Enum.Font.GothamBold
+    Btn.TextScaled = true
+    local corner = Instance.new("UICorner", Btn)
+    corner.CornerRadius = UDim.new(0, 8)
+    local stroke = Instance.new("UIStroke", Btn)
+    stroke.Thickness = 2
+    RainbowEffect(stroke)
+    Btn.MouseButton1Click:Connect(callback)
+    return Btn
+end
+
+-- Botones
+CreateButton("Guardar TP 1", 45, function()
+    savedPos = rootPart.CFrame
+    ShowMessage("📍 TP 1 guardado")
+end)
+
+CreateButton("Ir a TP 1", 85, function()
+    if savedPos then
+        rootPart.CFrame = savedPos
+        ShowMessage("✅ Teletransportado a TP 1")
+    else
+        ShowMessage("⚠️ No hay TP guardado")
+    end
+end)
+
+CreateButton("Multi Jump", 125, function()
+    multiJumpEnabled = not multiJumpEnabled
+    ShowMessage(multiJumpEnabled and "🟢 Multi Jump activado" or "🔴 Multi Jump desactivado")
+end)
+
+CreateButton("Speed Boost", 165, function()
+    speedBoostEnabled = not speedBoostEnabled
+    if speedBoostEnabled then
+        humanoid.WalkSpeed = 48
+    else
+        humanoid.WalkSpeed = 16
+    end
+    ShowMessage(speedBoostEnabled and "🟢 Speed Boost activado" or "🔴 Speed Boost desactivado")
+end)
+
+CreateButton("Noclip", 205, function()
+    noclipEnabled = not noclipEnabled
+    ShowMessage(noclipEnabled and "🟢 Noclip activado" or "🔴 Noclip desactivado")
+end)
+
+-- Funcionalidades
+UIS.JumpRequest:Connect(function()
+    if multiJumpEnabled then
+        if humanoid.FloorMaterial == Enum.Material.Air and jumps < maxJumps then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+            jumps = jumps + 1
+        end
+    end
+end)
+
+humanoid.StateChanged:Connect(function(_, new)
+    if new == Enum.HumanoidStateType.Landed then
+        jumps = 0
+    end
+end)
+
+-- Noclip optimizado
+RunService.Stepped:Connect(function()
+    if noclipEnabled and char then
+        for _, part in pairs({char:FindFirstChild("HumanoidRootPart"), char:FindFirstChild("Torso"), char:FindFirstChild("UpperTorso"), char:FindFirstChild("LowerTorso")}) do
+            if part and part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
